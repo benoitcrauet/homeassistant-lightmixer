@@ -59,6 +59,7 @@ const MODE_LABELS = {
   layer1:   'Layer 1 only',
   layer2:   'Layer 2 only',
   layer3:   'Layer 3 only',
+  layer4:   'Layer 4 only',
   off:      'Off',
 };
 
@@ -126,9 +127,11 @@ class LightMixerCard extends HTMLElement {
       if      (entityId.startsWith('light.')         && local.endsWith('_layer1'))          ents.layer1 = entityId;
       else if (entityId.startsWith('light.')         && local.endsWith('_layer2'))          ents.layer2 = entityId;
       else if (entityId.startsWith('light.')         && local.endsWith('_layer3'))          ents.layer3 = entityId;
+      else if (entityId.startsWith('light.')         && local.endsWith('_layer4'))          ents.layer4 = entityId;
       else if (entityId.startsWith('number.')        && local.endsWith('_weight_layer1'))   ents.weight1 = entityId;
       else if (entityId.startsWith('number.')        && local.endsWith('_weight_layer2'))   ents.weight2 = entityId;
       else if (entityId.startsWith('number.')        && local.endsWith('_weight_layer3'))   ents.weight3 = entityId;
+      else if (entityId.startsWith('number.')        && local.endsWith('_weight_layer4'))   ents.weight4 = entityId;
       else if (entityId.startsWith('number.')        && local.endsWith('_mix_transition'))  ents.transition = entityId;
       else if (entityId.startsWith('select.')        && local.endsWith('_mode'))            ents.mode = entityId;
       else if (entityId.startsWith('select.')        && local.endsWith('_priority_order'))  ents.priorityOrder = entityId;
@@ -136,6 +139,7 @@ class LightMixerCard extends HTMLElement {
       else if (entityId.startsWith('binary_sensor.') && local.endsWith('_layer1_tally'))   ents.tally1 = entityId;
       else if (entityId.startsWith('binary_sensor.') && local.endsWith('_layer2_tally'))   ents.tally2 = entityId;
       else if (entityId.startsWith('binary_sensor.') && local.endsWith('_layer3_tally'))   ents.tally3 = entityId;
+      else if (entityId.startsWith('binary_sensor.') && local.endsWith('_layer4_tally'))   ents.tally4 = entityId;
       else if (entityId.startsWith('sensor.')        && local.endsWith('_destination_status')) ents.destStatus = entityId;
       // unique_id always ends with '_reset'; entity_id varies by HA version / install history
       else if (entityId.startsWith('button.')        && (entry.unique_id?.endsWith('_reset') || local.endsWith('_reset') || local.endsWith('_reset_all_inputs'))) ents.reset = entityId;
@@ -224,15 +228,16 @@ class LightMixerCard extends HTMLElement {
       // ── Horizontal ────────────────────────────────────────────────────────
       // Layout: [left-col] [h-spacer flex:1] [weights-v?] [h-output-col]
       //
-      // Step 1: align h-output-col vertically so its icon center = middle input center.
+      // Step 1: align h-output-col vertically so its icon center = midpoint between
+      //   the first and last input centers (with 4 inputs there is no middle icon).
       //   We do this by setting margin-top. If the value changes, schedule a re-run
       //   and return (one extra RAF to let the DOM reflow).
       //
-      // Step 2: draw paths. jY = middle input center (= output icon center after step 1).
-      //   All 3 branches converge at (jX, jY). Trunk is perfectly H from jX to output.
+      // Step 2: draw paths. jY = inputs midpoint (= output icon center after step 1).
+      //   All 4 branches converge at (jX, jY). Trunk is perfectly H from jX to output.
 
-      const ips = ['layer1', 'layer2', 'layer3'].map(id => center(`[data-ref="${id}"]`) || { x: 0, y: H / 2 });
-      const jY = ips[1].y; // target: convergence Y = middle input icon center
+      const ips = ['layer1', 'layer2', 'layer3', 'layer4'].map(id => center(`[data-ref="${id}"]`) || { x: 0, y: H / 2 });
+      const jY = (ips[0].y + ips[3].y) / 2; // target: convergence Y = midpoint of the input column
 
       // Align h-output-col: icon top is 0px from column top → icon center = margin-top + 27
       const outColEl = root.querySelector('.h-output-col');
@@ -267,10 +272,11 @@ class LightMixerCard extends HTMLElement {
       svg.querySelector('.path-layer1').setAttribute('d',
         `M ${f(sX)} ${f(ips[0].y)} H ${f(mX)} L ${f(jX)} ${f(jY)}`);
       svg.querySelector('.path-layer2').setAttribute('d',
-        // L2 is at jY — goes straight horizontal (forms the continuous "spine")
-        `M ${f(sX)} ${f(ips[1].y)} H ${f(jX)}`);
+        `M ${f(sX)} ${f(ips[1].y)} H ${f(mX)} L ${f(jX)} ${f(jY)}`);
       svg.querySelector('.path-layer3').setAttribute('d',
         `M ${f(sX)} ${f(ips[2].y)} H ${f(mX)} L ${f(jX)} ${f(jY)}`);
+      svg.querySelector('.path-layer4').setAttribute('d',
+        `M ${f(sX)} ${f(ips[3].y)} H ${f(mX)} L ${f(jX)} ${f(jY)}`);
       // Trunk: perfectly horizontal from convergence to left edge of output circle
       svg.querySelector('.path-output').setAttribute('d',
         `M ${f(jX)} ${f(jY)} H ${f(cout.x - R)}`);
@@ -286,9 +292,10 @@ class LightMixerCard extends HTMLElement {
       const c1 = center('[data-ref="layer1"]');
       const c2 = center('[data-ref="layer2"]');
       const c3 = center('[data-ref="layer3"]');
+      const c4 = center('[data-ref="layer4"]');
       const cout = center('[data-ref="output"]');
 
-      if (!c1 || !c2 || !c3 || !cout) {
+      if (!c1 || !c2 || !c3 || !c4 || !cout) {
         requestAnimationFrame(() => this._alignSvg());
         return;
       }
@@ -309,6 +316,8 @@ class LightMixerCard extends HTMLElement {
         `M ${f(c2.x)} ${f(c2.y + R)} V ${f(c2.y + R + stub)} L ${f(cx)} ${f(jY)}`);
       svg.querySelector('.path-layer3').setAttribute('d',
         `M ${f(c3.x)} ${f(c3.y + R)} V ${f(c3.y + R + stub)} L ${f(cx)} ${f(jY)}`);
+      svg.querySelector('.path-layer4').setAttribute('d',
+        `M ${f(c4.x)} ${f(c4.y + R)} V ${f(c4.y + R + stub)} L ${f(cx)} ${f(jY)}`);
       // Trunk: from convergence straight down to TOP edge of output circle
       svg.querySelector('.path-output').setAttribute('d',
         `M ${f(cx)} ${f(jY)} L ${f(cx)} ${f(cout.y - R)}`);
@@ -326,6 +335,7 @@ class LightMixerCard extends HTMLElement {
     inputsRow.appendChild(this._mkLightBtn('layer1', 'Layer 1'));
     inputsRow.appendChild(this._mkLightBtn('layer2', 'Layer 2'));
     inputsRow.appendChild(this._mkLightBtn('layer3', 'Layer 3'));
+    inputsRow.appendChild(this._mkLightBtn('layer4', 'Layer 4'));
     mixerArea.appendChild(inputsRow);
 
     // Dedicated space for branch paths — always present so branches are always readable.
@@ -358,7 +368,7 @@ class LightMixerCard extends HTMLElement {
   //   - Reset is directly below the output icon (no separate row, no big gap)
   //
   // For the trunk to be perfectly horizontal, _alignSvg sets margin-top on h-output-col
-  // so the output icon center aligns exactly with the middle input icon center.
+  // so the output icon center aligns exactly with the midpoint of the input column.
   _buildHorizontal(content, cfg) {
     const mainRow = document.createElement('div');
     mainRow.className = 'main-row';
@@ -369,6 +379,7 @@ class LightMixerCard extends HTMLElement {
     leftCol.appendChild(this._mkLightBtn('layer1', 'Layer 1'));
     leftCol.appendChild(this._mkLightBtn('layer2', 'Layer 2'));
     leftCol.appendChild(this._mkLightBtn('layer3', 'Layer 3'));
+    leftCol.appendChild(this._mkLightBtn('layer4', 'Layer 4'));
     mainRow.appendChild(leftCol);
 
     // Spacer: flexible middle area — branches live here
@@ -425,7 +436,7 @@ class LightMixerCard extends HTMLElement {
 
   // Horizontal-specific output column: output icon + reset, stacked directly.
   // align-self:flex-start + margin-top is set by _alignSvg so the icon center
-  // lands exactly at jY (middle input height), keeping the trunk perfectly horizontal.
+  // lands exactly at jY (input column midpoint), keeping the trunk perfectly horizontal.
   _mkHOutputSection(cfg) {
     const col = document.createElement('div');
     col.className = 'h-output-col';
@@ -459,11 +470,11 @@ class LightMixerCard extends HTMLElement {
     return wrap;
   }
 
-  // 3 horizontal sliders stacked (vertical layout)
+  // 4 horizontal sliders stacked (vertical layout)
   _mkWeightsH() {
     const wrap = document.createElement('div');
     wrap.className = 'weights-h';
-    for (const [layer, label] of [['layer1','L1'],['layer2','L2'],['layer3','L3']]) {
+    for (const [layer, label] of [['layer1','L1'],['layer2','L2'],['layer3','L3'],['layer4','L4']]) {
       const row = document.createElement('div');
       row.className = 'weight-row';
       row.innerHTML = `
@@ -483,11 +494,11 @@ class LightMixerCard extends HTMLElement {
     return wrap;
   }
 
-  // 3 vertical sliders side-by-side (horizontal layout)
+  // 4 vertical sliders side-by-side (horizontal layout)
   _mkWeightsV() {
     const wrap = document.createElement('div');
     wrap.className = 'weights-v';
-    for (const [layer, label] of [['layer1','L1'],['layer2','L2'],['layer3','L3']]) {
+    for (const [layer, label] of [['layer1','L1'],['layer2','L2'],['layer3','L3'],['layer4','L4']]) {
       const col = document.createElement('div');
       col.className = 'weight-col';
       col.innerHTML = `
@@ -557,8 +568,9 @@ class LightMixerCard extends HTMLElement {
     svg.setAttribute('overflow', 'visible');
     svg.innerHTML = `
       <path class="svg-path path-layer1" d="" fill="none" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter" stroke="#2a2a2a"/>
-      <path class="svg-path path-layer2" d="" fill="none" stroke-width="4" stroke-linecap="square" stroke="#2a2a2a"/>
+      <path class="svg-path path-layer2" d="" fill="none" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter" stroke="#2a2a2a"/>
       <path class="svg-path path-layer3" d="" fill="none" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter" stroke="#2a2a2a"/>
+      <path class="svg-path path-layer4" d="" fill="none" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter" stroke="#2a2a2a"/>
       <path class="svg-path path-output" d="" fill="none" stroke-width="4" stroke-linecap="square" stroke="#2a2a2a"/>
     `;
     return svg;
@@ -572,8 +584,9 @@ class LightMixerCard extends HTMLElement {
     svg.setAttribute('overflow', 'visible');
     svg.innerHTML = `
       <path class="svg-path path-layer1" d="" fill="none" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter" stroke="#2a2a2a"/>
-      <path class="svg-path path-layer2" d="" fill="none" stroke-width="4" stroke-linecap="square" stroke="#2a2a2a"/>
+      <path class="svg-path path-layer2" d="" fill="none" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter" stroke="#2a2a2a"/>
       <path class="svg-path path-layer3" d="" fill="none" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter" stroke="#2a2a2a"/>
+      <path class="svg-path path-layer4" d="" fill="none" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter" stroke="#2a2a2a"/>
       <path class="svg-path path-output" d="" fill="none" stroke-width="4" stroke-linecap="square" stroke="#2a2a2a"/>
     `;
     return svg;
@@ -590,14 +603,16 @@ class LightMixerCard extends HTMLElement {
   _update() {
     if (!this._rendered) return;
     const root = this.shadowRoot;
-    const { layer1, layer2, layer3, tally1, tally2, tally3, destination } = this._ents;
+    const { layer1, layer2, layer3, layer4, tally1, tally2, tally3, tally4, destination } = this._ents;
 
     const l1State = this._st(layer1);
     const l2State = this._st(layer2);
     const l3State = this._st(layer3);
+    const l4State = this._st(layer4);
     const t1 = this._st(tally1)?.state === 'on';
     const t2 = this._st(tally2)?.state === 'on';
     const t3 = this._st(tally3)?.state === 'on';
+    const t4 = this._st(tally4)?.state === 'on';
 
     const destId   = this._st(destination)?.state;
     const outState = destId ? this._hass.states[destId] : null;
@@ -606,17 +621,20 @@ class LightMixerCard extends HTMLElement {
     this._applyLightIcon(root.querySelector('[data-ref="layer1"]'), l1State, t1);
     this._applyLightIcon(root.querySelector('[data-ref="layer2"]'), l2State, t2);
     this._applyLightIcon(root.querySelector('[data-ref="layer3"]'), l3State, t3);
+    this._applyLightIcon(root.querySelector('[data-ref="layer4"]'), l4State, t4);
     this._applyOutputIcon(root.querySelector('[data-ref="output"]'), outState);
 
     // Tally LEDs
     this._applyTally(root.querySelector('[data-tally="layer1"]'), t1);
     this._applyTally(root.querySelector('[data-tally="layer2"]'), t2);
     this._applyTally(root.querySelector('[data-tally="layer3"]'), t3);
+    this._applyTally(root.querySelector('[data-tally="layer4"]'), t4);
 
     // SVG path colors
     const ps1 = pathStyle(l1State, t1);
     const ps2 = pathStyle(l2State, t2);
     const ps3 = pathStyle(l3State, t3);
+    const ps4 = pathStyle(l4State, t4);
     const outOn  = outState?.state === 'on';
     const outBr  = outOn ? (outState?.attributes?.brightness ?? 255) / 255 : 0;
     const outCol = stateToColor(outState) || 'rgb(255,200,100)';
@@ -637,10 +655,11 @@ class LightMixerCard extends HTMLElement {
     applyPath('.path-layer1', ps1);
     applyPath('.path-layer2', ps2);
     applyPath('.path-layer3', ps3);
+    applyPath('.path-layer4', ps4);
     applyPath('.path-output',  psOut);
 
     // Weight sliders — skip update while the slider is focused to avoid fighting user input
-    for (const [layer, key] of [['layer1','weight1'],['layer2','weight2'],['layer3','weight3']]) {
+    for (const [layer, key] of [['layer1','weight1'],['layer2','weight2'],['layer3','weight3'],['layer4','weight4']]) {
       const st = this._st(this._ents[key]);
       const sliders = root.querySelectorAll(`[data-layer="${layer}"]`);
       sliders.forEach(el => {
@@ -813,7 +832,7 @@ class LightMixerCard extends HTMLElement {
         overflow: visible;   /* allows glow to bleed out slightly */
       }
 
-      .path-layer1, .path-layer2, .path-layer3, .path-output {
+      .path-layer1, .path-layer2, .path-layer3, .path-layer4, .path-output {
         transition: stroke 0.3s ease, filter 0.3s ease;
       }
 

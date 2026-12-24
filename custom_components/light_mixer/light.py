@@ -30,6 +30,7 @@ async def async_setup_entry(
         LightMixerSource(coordinator, "layer1"),
         LightMixerSource(coordinator, "layer2"),
         LightMixerSource(coordinator, "layer3"),
+        LightMixerSource(coordinator, "layer4"),
     ])
 
 

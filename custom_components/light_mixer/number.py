@@ -21,6 +21,7 @@ async def async_setup_entry(
         LightMixerWeight(coordinator, "layer1"),
         LightMixerWeight(coordinator, "layer2"),
         LightMixerWeight(coordinator, "layer3"),
+        LightMixerWeight(coordinator, "layer4"),
         LightMixerTransition(coordinator),
     ])
 

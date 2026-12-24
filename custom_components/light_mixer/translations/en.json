@@ -22,6 +22,7 @@
           "layer1":   "Layer 1 only",
           "layer2":   "Layer 2 only",
           "layer3":   "Layer 3 only",
+          "layer4":   "Layer 4 only",
           "off":      "Off"
         }
       },
@@ -42,12 +43,17 @@
       "layer_type_layer3": {
         "name": "Layer 3 type",
         "state": { "full": "Full (RGB + White)", "color_temp": "White temp", "dim": "Dim only" }
+      },
+      "layer_type_layer4": {
+        "name": "Layer 4 type",
+        "state": { "full": "Full (RGB + White)", "color_temp": "White temp", "dim": "Dim only" }
       }
     },
     "binary_sensor": {
       "layer1_tally": { "name": "Layer1 tally" },
       "layer2_tally": { "name": "Layer2 tally" },
-      "layer3_tally": { "name": "Layer3 tally" }
+      "layer3_tally": { "name": "Layer3 tally" },
+      "layer4_tally": { "name": "Layer4 tally" }
     },
     "sensor": {
       "destination_status": { "name": "Destination status" }

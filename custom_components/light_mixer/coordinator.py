@@ -12,7 +12,7 @@ from .const import (
     LAYER_TYPE_COLOR_TEMP,
     LAYER_TYPE_DIM,
     MODE_LAST_SET,
-    MODE_LAYER1, MODE_LAYER2, MODE_LAYER3,
+    MODE_LAYER1, MODE_LAYER2, MODE_LAYER3, MODE_LAYER4,
     MODE_MIX,
     MODE_OFF,
     MODE_PRIORITY,
@@ -41,14 +41,17 @@ class LightMixerCoordinator:
         self._layer1: dict = dict(_DEFAULT_LAYER)
         self._layer2: dict = dict(_DEFAULT_LAYER)
         self._layer3: dict = dict(_DEFAULT_LAYER)
+        self._layer4: dict = dict(_DEFAULT_LAYER)
 
         self._weight1: float = 1.0
         self._weight2: float = 1.0
         self._weight3: float = 1.0
+        self._weight4: float = 1.0
 
         self._type1: str = DEFAULT_LAYER_TYPE
         self._type2: str = DEFAULT_LAYER_TYPE
         self._type3: str = DEFAULT_LAYER_TYPE
+        self._type4: str = DEFAULT_LAYER_TYPE
 
         self._mode: str = MODE_MIX
         self._priority_order: str = DEFAULT_PRIORITY_ORDER
@@ -76,7 +79,7 @@ class LightMixerCoordinator:
         color_temp_kelvin: int | None = None,
         brightness: int | None = None,
     ) -> None:
-        state = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3}[side]
+        state = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3, "layer4": self._layer4}[side]
         state["is_on"] = is_on
         if color_mode is not None:
             state["color_mode"] = color_mode
@@ -97,6 +100,8 @@ class LightMixerCoordinator:
             self._weight2 = value
         elif layer == "layer3":
             self._weight3 = value
+        elif layer == "layer4":
+            self._weight4 = value
         self._notify_listeners()
 
     def update_mode(self, mode: str) -> None:
@@ -121,8 +126,10 @@ class LightMixerCoordinator:
             self._type2 = layer_type
         elif layer == "layer3":
             self._type3 = layer_type
+        elif layer == "layer4":
+            self._type4 = layer_type
         # Align the stored color_mode with the new type constraints
-        state = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3}[layer]
+        state = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3, "layer4": self._layer4}[layer]
         if layer_type == LAYER_TYPE_DIM:
             state["color_mode"] = ColorMode.BRIGHTNESS
             state["rgb_color"] = (255, 255, 255)
@@ -132,7 +139,7 @@ class LightMixerCoordinator:
         self._notify_listeners()
 
     def get_layer_type(self, layer: str) -> str:
-        return {"layer1": self._type1, "layer2": self._type2, "layer3": self._type3}[layer]
+        return {"layer1": self._type1, "layer2": self._type2, "layer3": self._type3, "layer4": self._type4}[layer]
 
     # ── Listeners ─────────────────────────────────────────────────────────────
 
@@ -161,9 +168,11 @@ class LightMixerCoordinator:
         self._layer1 = dict(_DEFAULT_LAYER)
         self._layer2 = dict(_DEFAULT_LAYER)
         self._layer3 = dict(_DEFAULT_LAYER)
+        self._layer4 = dict(_DEFAULT_LAYER)
         self._weight1 = 1.0
         self._weight2 = 1.0
         self._weight3 = 1.0
+        self._weight4 = 1.0
         self._last_set = "layer1"
         for callback in self._reset_listeners:
             callback()
@@ -173,11 +182,11 @@ class LightMixerCoordinator:
     # ── Tally (routing-based) ─────────────────────────────────────────────────
 
     def _get_priority_layers(self) -> list[str]:
-        mapping = {"L1": "layer1", "L2": "layer2", "L3": "layer3"}
+        mapping = {"L1": "layer1", "L2": "layer2", "L3": "layer3", "L4": "layer4"}
         return [mapping[x] for x in self._priority_order.split(">")]
 
     def _priority_winner(self) -> str | None:
-        states = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3}
+        states = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3, "layer4": self._layer4}
         for layer in self._get_priority_layers():
             if states[layer]["is_on"]:
                 return layer
@@ -185,7 +194,7 @@ class LightMixerCoordinator:
 
     def _htp_brightness_source(self) -> str | None:
         """Layer supplying the brightness in priority_htp: highest brightness, ties go to priority."""
-        states = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3}
+        states = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3, "layer4": self._layer4}
         on_layers = [l for l in self._get_priority_layers() if states[l]["is_on"]]
         if not on_layers:
             return None
@@ -195,8 +204,8 @@ class LightMixerCoordinator:
         if self._mode == MODE_OFF:
             return False
         if self._mode in _MIX_MODES:
-            weight = {"layer1": self._weight1, "layer2": self._weight2, "layer3": self._weight3}[layer]
-            state = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3}[layer]
+            weight = {"layer1": self._weight1, "layer2": self._weight2, "layer3": self._weight3, "layer4": self._weight4}[layer]
+            state = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3, "layer4": self._layer4}[layer]
             return weight > 0 and state["is_on"]
         if self._mode == MODE_LAST_SET:
             return self._last_set == layer
@@ -204,7 +213,7 @@ class LightMixerCoordinator:
             return self._priority_winner() == layer
         if self._mode == MODE_PRIORITY_HTP:
             return layer in (self._priority_winner(), self._htp_brightness_source())
-        return self._mode == layer  # layer1 / layer2 / layer3 solo modes
+        return self._mode == layer  # layer1 … layer4 solo modes
 
     @property
     def is_layer1_active(self) -> bool:
@@ -217,6 +226,10 @@ class LightMixerCoordinator:
     @property
     def is_layer3_active(self) -> bool:
         return self._tally("layer3")
+
+    @property
+    def is_layer4_active(self) -> bool:
+        return self._tally("layer4")
 
     # ── Apply output ──────────────────────────────────────────────────────────
 
@@ -297,14 +310,16 @@ class LightMixerCoordinator:
             return self._source_output(self._layer2)
         if self._mode == MODE_LAYER3:
             return self._source_output(self._layer3)
+        if self._mode == MODE_LAYER4:
+            return self._source_output(self._layer4)
 
         if self._mode == MODE_LAST_SET:
-            state = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3}[self._last_set]
+            state = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3, "layer4": self._layer4}[self._last_set]
             return self._source_output(state)
 
         if self._mode == MODE_PRIORITY:
             for layer in self._get_priority_layers():
-                state = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3}[layer]
+                state = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3, "layer4": self._layer4}[layer]
                 result = self._source_output(state)
                 if result is not None:
                     return result
@@ -315,7 +330,7 @@ class LightMixerCoordinator:
             winner = self._priority_winner()
             if winner is None:
                 return None
-            states = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3}
+            states = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3, "layer4": self._layer4}
             result = self._source_output(states[winner])
             result["brightness"] = max(s["brightness"] for s in states.values() if s["is_on"])
             return result
@@ -331,6 +346,7 @@ class LightMixerCoordinator:
             (self._layer1, self._weight1),
             (self._layer2, self._weight2),
             (self._layer3, self._weight3),
+            (self._layer4, self._weight4),
         ]
         on_layers = [(s, w) for s, w in all_layers if s["is_on"]]
 

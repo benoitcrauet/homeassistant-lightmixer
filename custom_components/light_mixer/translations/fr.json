@@ -22,6 +22,7 @@
           "layer1":   "Layer 1 seul",
           "layer2":   "Layer 2 seul",
           "layer3":   "Layer 3 seul",
+          "layer4":   "Layer 4 seul",
           "off":      "Éteint"
         }
       },
@@ -42,12 +43,17 @@
       "layer_type_layer3": {
         "name": "Type Layer 3",
         "state": { "full": "Complet (RGB + Blanc)", "color_temp": "Blanc temp", "dim": "Variateur seul" }
+      },
+      "layer_type_layer4": {
+        "name": "Type Layer 4",
+        "state": { "full": "Complet (RGB + Blanc)", "color_temp": "Blanc temp", "dim": "Variateur seul" }
       }
     },
     "binary_sensor": {
       "layer1_tally": { "name": "Tally Layer 1" },
       "layer2_tally": { "name": "Tally Layer 2" },
-      "layer3_tally": { "name": "Tally Layer 3" }
+      "layer3_tally": { "name": "Tally Layer 3" },
+      "layer4_tally": { "name": "Tally Layer 4" }
     },
     "sensor": {
       "destination_status": { "name": "État destination" }

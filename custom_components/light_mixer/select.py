@@ -42,6 +42,7 @@ async def async_setup_entry(
         LightMixerLayerTypeSelect(coordinator, "layer1"),
         LightMixerLayerTypeSelect(coordinator, "layer2"),
         LightMixerLayerTypeSelect(coordinator, "layer3"),
+        LightMixerLayerTypeSelect(coordinator, "layer4"),
     ])
 
 
@@ -98,9 +99,15 @@ class LightMixerPriorityOrderSelect(SelectEntity, RestoreEntity):
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         last_state = await self.async_get_last_state()
-        if last_state and last_state.state in PRIORITY_ORDERS:
-            self._attr_current_option = last_state.state
-            self._coordinator.update_priority_order(last_state.state)
+        if not last_state:
+            return
+        order = last_state.state
+        # Orders saved before layer 4 existed ("L2>L1>L3"): keep their ranking, L4 last
+        if order not in PRIORITY_ORDERS and f"{order}>L4" in PRIORITY_ORDERS:
+            order = f"{order}>L4"
+        if order in PRIORITY_ORDERS:
+            self._attr_current_option = order
+            self._coordinator.update_priority_order(order)
 
     async def async_select_option(self, option: str) -> None:
         self._attr_current_option = option

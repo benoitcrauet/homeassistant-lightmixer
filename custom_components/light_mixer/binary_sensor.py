@@ -20,10 +20,11 @@ async def async_setup_entry(
         LightMixerTally(coordinator, "layer1"),
         LightMixerTally(coordinator, "layer2"),
         LightMixerTally(coordinator, "layer3"),
+        LightMixerTally(coordinator, "layer4"),
     ]
     async_add_entities(entities)
 
-    # Single callback drives all three tallies; avoids three separate listener registrations
+    # Single callback drives all tallies; avoids one listener registration per layer
     def on_state_change() -> None:
         for entity in entities:
             entity.async_write_ha_state()
@@ -57,4 +58,5 @@ class LightMixerTally(BinarySensorEntity):
             "layer1": self._coordinator.is_layer1_active,
             "layer2": self._coordinator.is_layer2_active,
             "layer3": self._coordinator.is_layer3_active,
+            "layer4": self._coordinator.is_layer4_active,
         }[self._layer]

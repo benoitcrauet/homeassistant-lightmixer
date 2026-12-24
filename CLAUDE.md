@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Projet
 
-**Light Mixer** est une intégration custom Home Assistant qui crée un mélangeur de lumières virtuel 3 canaux (comme une régie vidéo/lumière). Elle expose trois sources de lumière virtuelles (layer1, layer2, layer3) avec des sliders de poids indépendants, calcule un mix selon le mode choisi, et envoie le résultat vers une lumière physique de destination.
+**Light Mixer** est une intégration custom Home Assistant qui crée un mélangeur de lumières virtuel 4 canaux (comme une régie vidéo/lumière). Elle expose quatre sources de lumière virtuelles (layer1 → layer4) avec des sliders de poids indépendants, calcule un mix selon le mode choisi, et envoie le résultat vers une lumière physique de destination.
 
 ## Environnement de développement
 
@@ -34,7 +34,8 @@ Après modification des fichiers : **Paramètres → Intégrations → Light Mix
 LightMixerSource (layer1) ──[weight1]──┐
 LightMixerSource (layer2) ──[weight2]──┤──→ LightMixerCoordinator ──→ light.turn_on (destination)
 LightMixerSource (layer3) ──[weight3]──┤         ↑                          ↓
-LightMixerModeSelect       ────────────┘    _compute_mix()         LightMixerOutput (RO mirror)
+LightMixerSource (layer4) ──[weight4]──┤    _compute_mix()         LightMixerOutput (RO mirror)
+LightMixerModeSelect       ────────────┤
 LightMixerPriorityOrder    ────────────┘                           LightMixerDestinationSensor
 ```
 
@@ -44,14 +45,14 @@ Le **coordinator** (`coordinator.py`) est le cœur : il centralise l'état de to
 
 | Fichier | Entité | Type | Rôle |
 |---|---|---|---|
-| `light.py` | Layer1, Layer2, Layer3 | `LightEntity` | Sources virtuelles RGB + color temp |
+| `light.py` | Layer1 → Layer4 | `LightEntity` | Sources virtuelles RGB + color temp |
 | `light.py` | Output | `LightEntity` (RO) | Miroir lecture seule du résultat calculé |
-| `number.py` | Weight Layer1/2/3 | `NumberEntity` | Poids de mixage 0.0→1.0 (défaut 1.0) |
+| `number.py` | Weight Layer1/2/3/4 | `NumberEntity` | Poids de mixage 0.0→1.0 (défaut 1.0) |
 | `number.py` | Mix transition | `NumberEntity` | Durée de transition (défaut 1s) |
 | `select.py` | Mode | `SelectEntity` | Algorithme de mix (8 modes) |
-| `select.py` | Priority order | `SelectEntity` | Ordre de priorité entre layers (6 permutations) |
+| `select.py` | Priority order | `SelectEntity` | Ordre de priorité entre layers (24 permutations) |
 | `select.py` | Destination | `SelectEntity` | Lumière physique cible (dynamique) |
-| `binary_sensor.py` | Layer1/2/3 Tally | `BinarySensorEntity` | ON si le layer est routé vers la sortie |
+| `binary_sensor.py` | Layer1/2/3/4 Tally | `BinarySensorEntity` | ON si le layer est routé vers la sortie |
 | `sensor.py` | Destination status | `SensorEntity` | État temps réel de la lumière destination |
 | `button.py` | Reset all inputs | `ButtonEntity` | Reset layers + poids à leurs valeurs d'init |
 
@@ -74,9 +75,9 @@ Le **coordinator** (`coordinator.py`) est le cœur : il centralise l'état de to
 **Mode `priority_htp` :**
 - Couleur (RGB ou color_temp) : celle du gagnant de la priorité (comme `priority`)
 - Brightness : `max(brightness_i)` sur tous les layers ON — HTP, faders ignorés (comme `priority`)
-- Exemple L1>L2>L3 : L2=50% bleu + L1=10% rouge → rouge 50%
+- Exemple L1>L2>L3>L4 : L2=50% bleu + L1=10% rouge → rouge 50%
 
-**Modes `layer1` / `layer2` / `layer3` :**
+**Modes `layer1` / `layer2` / `layer3` / `layer4` :**
 - Force la sortie sur ce seul layer, quel que soit son poids
 
 **Mode `off` :**
@@ -100,7 +101,7 @@ Toutes les entités utilisent `RestoreEntity` pour survivre aux reboots. Attenti
 
 Le coordinator a deux listes de listeners :
 - `_listeners` : appelés à chaque changement d'état actif — utilisés par les `binary_sensor` (tally), `sensor` (destination status) et l'entité `LightMixerOutput`
-- `_reset_listeners` : appelés uniquement sur `async_reset_inputs()` — utilisés par les entités light (layer1/2/3) et les weight sliders pour resetter leur état interne et appeler `async_write_ha_state()`
+- `_reset_listeners` : appelés uniquement sur `async_reset_inputs()` — utilisés par les entités light (layer1/2/3/4) et les weight sliders pour resetter leur état interne et appeler `async_write_ha_state()`
 
 Les entités s'enregistrent dans `async_added_to_hass` et se désenregistrent dans `async_will_remove_from_hass`.
 
@@ -119,14 +120,17 @@ La lumière de destination est sélectionnable via une `SelectEntity` dont les o
 ## Constantes importantes (`const.py`)
 
 ```python
-MODES = ["mix", "last_set", "priority", "priority_htp", "layer1", "layer2", "layer3", "off"]
+MODES = ["mix", "last_set", "priority", "priority_htp", "layer1", "layer2", "layer3", "layer4", "off"]
 
-PRIORITY_ORDERS = ["L1>L2>L3", "L1>L3>L2", "L2>L1>L3",
-                   "L2>L3>L1", "L3>L1>L2", "L3>L2>L1"]
-DEFAULT_PRIORITY_ORDER = "L1>L2>L3"
+PRIORITY_ORDERS = [...]   # les 24 permutations de L1..L4, écrites en dur
+DEFAULT_PRIORITY_ORDER = "L1>L2>L3>L4"
 ```
 
 Les valeurs string des modes sont stockées dans l'état HA (RestoreEntity) — **ne pas les renommer sans migration**.
+
+**Nombre de layers (4, en dur)** : chaque layer est déclaré explicitement partout (attributs `_layerN`/`_weightN`/`_typeN` du coordinator, entités de chaque plateforme, traductions, carte). Pour en changer, toucher tous ces endroits. Au-delà de 4, le select de priorité (N! options) devient inutilisable : l'interface envisagée est un select par rang (« Priorité 1 », « Priorité 2 »…) avec échange automatique en cas de doublon.
+
+**Migration de l'ordre de priorité** : un ordre sauvegardé à l'époque des 3 layers (`L2>L1>L3`) est restauré en `L2>L1>L3>L4` (`select.py`, `LightMixerPriorityOrderSelect.async_added_to_hass`).
 
 ## Traductions
 
@@ -161,8 +165,8 @@ Le `device_id` se trouve dans : **Paramètres → Appareils et services → Ligh
 
 ### Fonctionnement interne
 
-- **Découverte des entités** : la carte itère `hass.entities` en filtrant par `device_id`, puis catégorise par suffix de l'entity_id (`_layer1`, `_layer2`, `_layer3`, `_weight_layer1`, `_mode`, `_priority_order`, `_output`, `_destination_status`, `_layer1_tally`, etc.). Aucune config manuelle des entités n'est nécessaire.
-- **SVG dynamique** : forme en coudes angulaires (Option B), 3 branches convergeant vers un trunk commun. Les branches prennent la couleur de leur layer (RGB ou color_temp via `kelvinToRgb`). Le trunk (partie commune) prend la couleur du résultat calculé via `LightMixerOutput`.
+- **Découverte des entités** : la carte itère `hass.entities` en filtrant par `device_id`, puis catégorise par suffix de l'entity_id (`_layer1` → `_layer4`, `_weight_layer1`, `_mode`, `_priority_order`, `_output`, `_destination_status`, `_layer1_tally`, etc.). Aucune config manuelle des entités n'est nécessaire.
+- **SVG dynamique** : forme en coudes angulaires (Option B), 4 branches convergeant vers un trunk commun. En layout horizontal, la convergence (et le centre de l'icône output) est au milieu de la colonne d'inputs — il n'y a pas de layer central. Les branches prennent la couleur de leur layer (RGB ou color_temp via `kelvinToRgb`). Le trunk (partie commune) prend la couleur du résultat calculé via `LightMixerOutput`.
 - **Tally LEDs** : petite LED rouge (`.tally-dot`) en haut à droite de chaque icône d'input. Allumée si le tally du layer correspondant est ON.
 - **Sliders de poids** : `input[type=range]` 0→1. En layout vertical : horizontaux sous chaque layer. En layout horizontal : verticaux (faders). La valeur HA n'est pas mise à jour pendant le drag (`:focus` guard), validée au `change` via `number.set_value`.
 - **Clic sur une lumière** → dispatch `hass-more-info` (ouvre le dialog HA natif). Configurable via `clickable_inputs` / `clickable_output`.
