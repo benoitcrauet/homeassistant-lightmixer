@@ -34,9 +34,9 @@ Après modification des fichiers : **Paramètres → Intégrations → Light Mix
 LightMixerSource (layer1) ──[weight1]──┐
 LightMixerSource (layer2) ──[weight2]──┤──→ LightMixerCoordinator ──→ light.turn_on (destination)
 LightMixerSource (layer3) ──[weight3]──┤         ↑                          ↓
-LightMixerSource (layer4) ──[weight4]──┤    _compute_mix()         LightMixerOutput (RO mirror)
+LightMixerSource (layer4) ──[weight4]──┤    _compute_mix()         LightMixerDestinationSensor
 LightMixerModeSelect       ────────────┤
-LightMixerPriorityOrder    ────────────┘                           LightMixerDestinationSensor
+LightMixerPriorityOrder    ────────────┘
 ```
 
 Le **coordinator** (`coordinator.py`) est le cœur : il centralise l'état de toutes les entrées, calcule le mix, et appelle le service `light.turn_on`/`turn_off` sur la lumière de destination.
@@ -46,7 +46,6 @@ Le **coordinator** (`coordinator.py`) est le cœur : il centralise l'état de to
 | Fichier | Entité | Type | Rôle |
 |---|---|---|---|
 | `light.py` | Layer1 → Layer4 | `LightEntity` | Sources virtuelles RGB + color temp |
-| `light.py` | Output | `LightEntity` (RO) | Miroir lecture seule du résultat calculé |
 | `number.py` | Weight Layer1/2/3/4 | `NumberEntity` | Poids de mixage 0.0→1.0 (défaut 1.0) |
 | `number.py` | Mix transition | `NumberEntity` | Durée de transition (défaut 1s) |
 | `select.py` | Mode | `SelectEntity` | Algorithme de mix (8 modes) |
@@ -100,14 +99,10 @@ Toutes les entités utilisent `RestoreEntity` pour survivre aux reboots. Attenti
 ### Mécanisme de callbacks
 
 Le coordinator a deux listes de listeners :
-- `_listeners` : appelés à chaque changement d'état actif — utilisés par les `binary_sensor` (tally), `sensor` (destination status) et l'entité `LightMixerOutput`
+- `_listeners` : appelés à chaque changement d'état actif — utilisés par les entités light (layer1/2/3/4), les `binary_sensor` (tally) et le `sensor` (destination status)
 - `_reset_listeners` : appelés uniquement sur `async_reset_inputs()` — utilisés par les entités light (layer1/2/3/4) et les weight sliders pour resetter leur état interne et appeler `async_write_ha_state()`
 
-Les entités s'enregistrent dans `async_added_to_hass` et se désenregistrent dans `async_will_remove_from_hass`.
-
-### Output light (lecture seule)
-
-`LightMixerOutput` est une `LightEntity` en lecture seule qui reflète `coordinator.cached_output` (résultat du dernier `_compute_mix()`). Les appels `turn_on`/`turn_off` sont des no-ops. Utile pour déboguer la chaîne : si l'output montre rouge mais la destination n'est pas rouge, le problème est dans la communication avec la lumière physique.
+Les entités s'enregistrent dans `async_added_to_hass` et se désenregistrent dans `async_will_remove_from_hass`, sauf les tallys : un seul callback commun est enregistré dans `async_setup_entry` de `binary_sensor.py`.
 
 ### Destination status sensor
 
@@ -165,8 +160,8 @@ Le `device_id` se trouve dans : **Paramètres → Appareils et services → Ligh
 
 ### Fonctionnement interne
 
-- **Découverte des entités** : la carte itère `hass.entities` en filtrant par `device_id`, puis catégorise par suffix de l'entity_id (`_layer1` → `_layer4`, `_weight_layer1`, `_mode`, `_priority_order`, `_output`, `_destination_status`, `_layer1_tally`, etc.). Aucune config manuelle des entités n'est nécessaire.
-- **SVG dynamique** : forme en coudes angulaires (Option B), 4 branches convergeant vers un trunk commun. En layout horizontal, la convergence (et le centre de l'icône output) est au milieu de la colonne d'inputs — il n'y a pas de layer central. Les branches prennent la couleur de leur layer (RGB ou color_temp via `kelvinToRgb`). Le trunk (partie commune) prend la couleur du résultat calculé via `LightMixerOutput`.
+- **Découverte des entités** : la carte itère `hass.entities` en filtrant par `device_id`, puis catégorise par suffix de l'entity_id (`_layer1` → `_layer4`, `_weight_layer1`, `_mode`, `_priority_order`, `_destination`, `_destination_status`, `_layer1_tally`, etc.). Aucune config manuelle des entités n'est nécessaire.
+- **SVG dynamique** : forme en coudes angulaires (Option B), 4 branches convergeant vers un trunk commun. En layout horizontal, la convergence (et le centre de l'icône output) est au milieu de la colonne d'inputs — il n'y a pas de layer central. Les branches prennent la couleur de leur layer (RGB ou color_temp via `kelvinToRgb`). Il n'existe pas d'entité de sortie : l'icône « Output » et le trunk (partie commune) reflètent l'état réel de la lumière de destination (lue via le select `_destination`), et le clic ouvre son dialog.
 - **Tally LEDs** : petite LED rouge (`.tally-dot`) en haut à droite de chaque icône d'input. Allumée si le tally du layer correspondant est ON.
 - **Sliders de poids** : `input[type=range]` 0→1. En layout vertical : horizontaux sous chaque layer. En layout horizontal : verticaux (faders). La valeur HA n'est pas mise à jour pendant le drag (`:focus` guard), validée au `change` via `number.set_value`.
 - **Clic sur une lumière** → dispatch `hass-more-info` (ouvre le dialog HA natif). Configurable via `clickable_inputs` / `clickable_output`.
