@@ -20,11 +20,28 @@ Le dossier est synchronisé via SynologyDrive — **ne pas stocker le venv dans 
 
 ## Déploiement
 
-L'intégration tourne sur un Home Assistant Supervised distant. Le dossier à copier est `custom_components/light_mixer/` vers `/config/custom_components/light_mixer/` sur le HA.
+L'intégration tourne sur un Home Assistant OS distant.
 
-Après modification des fichiers : **Paramètres → Intégrations → Light Mixer → ⋮ → Recharger** (pas besoin de reboot complet, sauf ajout de nouveaux fichiers de plateforme).
+**Pour tester avant une release** : copier `custom_components/light_mixer/` vers `/config/custom_components/light_mixer/` sur le HA, par exemple en glissant le dossier dans Studio Code Server.
 
-**Si ajout d'un nouveau fichier de plateforme** (ex: `sensor.py`) : reboot complet nécessaire car HA doit découvrir la nouvelle plateforme.
+Après modification des fichiers : **Paramètres → Intégrations → Light Mixer → ⋮ → Recharger**. Un redémarrage complet est nécessaire dans deux cas :
+- ajout d'un nouveau fichier de plateforme (ex: `sensor.py`), car HA doit découvrir la nouvelle plateforme ;
+- modification de `manifest.json`.
+
+## Releases
+
+Les utilisateurs installent Light Mixer via le **Marketplace** de HA (ex-HACS), comme dépôt custom. Le Marketplace suit les **releases GitHub** : un commit sur `main` n'atteint pas les utilisateurs tant qu'aucune release n'est publiée.
+
+**À la fin de chaque feature terminée et testée, proposer à l'utilisateur de publier une release** (ne pas la publier sans son accord).
+
+Procédure pour une nouvelle version :
+1. Mettre à jour `version` dans `manifest.json` (semver : un changement qui casse les automatisations ou les entités des utilisateurs impose une version majeure).
+2. En cas de changement incompatible, ajouter une section « Upgrading to X.Y.Z » / « Mise à jour vers X.Y.Z » dans le README (anglais et français).
+3. Rédiger les notes de version : anglais puis français dans la même release, avec le changement incompatible en tête et le rappel du redémarrage si nécessaire.
+4. **Faire valider les notes par l'utilisateur avant de créer le tag ou de pousser quoi que ce soit.**
+5. Vérifier que `origin/main` pointe sur le commit testé, puis créer le tag annoté `vX.Y.Z`, le pousser, et publier avec `gh release create vX.Y.Z --verify-tag --latest --notes-file <notes>`.
+
+Le Marketplace ne relit un dépôt custom que toutes les 48 h. Pour voir la release tout de suite : **Marketplace → Light Mixer → ⋮ → Mettre à jour les informations**.
 
 ## Architecture
 
