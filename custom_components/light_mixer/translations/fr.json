@@ -18,6 +18,7 @@
           "mix":      "Mix",
           "last_set": "Dernier défini",
           "priority": "Priorité",
+          "priority_htp": "Priorité HTP",
           "layer1":   "Layer 1 seul",
           "layer2":   "Layer 2 seul",
           "layer3":   "Layer 3 seul",

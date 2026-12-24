@@ -19,6 +19,9 @@ Blends the colors of the 3 virtual lights and sends the result to the destinatio
 ### Priority
 Automatically routes the active virtual light based on a defined priority order (e.g. L3 > L2 > L1). Among the lights that are on, the highest priority one is always sent to the destination.
 
+### Priority HTP
+Same as Priority for the color, but the output brightness is the highest brightness among all lights that are on (HTP — Highest Takes Precedence). Example with L1 > L2 > L3: L2 at 50% blue and L1 at 10% red → output is red at 50%.
+
 ### Force
 Unconditionally sends a chosen virtual light to the destination, bypassing the automatic routing.
 
@@ -29,9 +32,9 @@ Forces the destination entity to turn off.
 
 Light Mixer includes a Lovelace card for monitoring the state of your light routers. Optional controls can be enabled to configure the integration directly from the dashboard.
 
-The card file (`light-mixer-card.js`) is automatically copied to `/config/www/` when the integration loads. You only need to register it once as a Lovelace resource:
+The card is installed automatically: when the integration loads, it copies `light-mixer-card.js` to `/config/www/` and registers it as a Lovelace resource. The resource URL carries a version derived from the card's content, so browsers pick up a new card after each update with no manual step.
 
-**Settings → Dashboards → ⋮ → Resources → Add** → `/local/light-mixer-card.js` (type: JavaScript module)
+If your Lovelace resources are managed in YAML mode, add `/local/light-mixer-card.js` (type: JavaScript module) yourself.
 
 Then add a card with type `custom:light-mixer-card` and set the `device_id` to your Light Mixer instance (found in the device URL).
 
@@ -61,6 +64,9 @@ Mélange les couleurs des 3 lumières virtuelles et envoie le résultat à la de
 ### Priorité
 Route automatiquement la lumière virtuelle active selon un ordre de priorité défini (ex : L3 > L2 > L1). Parmi les sources allumées, c'est toujours la plus prioritaire qui est transmise à la destination.
 
+### Priorité HTP
+Comme Priorité pour la couleur, mais la luminosité de sortie est la plus haute parmi toutes les sources allumées (HTP — Highest Takes Precedence). Exemple en L1 > L2 > L3 : L2 à 50 % bleu et L1 à 10 % rouge → sortie rouge à 50 %.
+
 ### Forcé
 Envoie inconditionnellement une lumière virtuelle choisie vers la destination, sans tenir compte du routage automatique.
 
@@ -71,9 +77,9 @@ Force l'extinction de l'entité de destination.
 
 Light Mixer inclut une carte Lovelace de visualisation pour monitorer l'état des routeurs. Des contrôles optionnels peuvent être activés pour configurer l'intégration directement depuis le dashboard.
 
-Le fichier de la carte (`light-mixer-card.js`) est automatiquement copié dans `/config/www/` au chargement de l'intégration. Il suffit de l'enregistrer une seule fois comme ressource Lovelace :
+La carte s'installe automatiquement : au chargement, l'intégration copie `light-mixer-card.js` dans `/config/www/` et l'enregistre comme ressource Lovelace. L'URL de la ressource porte une version calculée à partir du contenu de la carte, donc les navigateurs chargent la nouvelle carte après chaque mise à jour, sans aucune manipulation.
 
-**Paramètres → Tableaux de bord → ⋮ → Ressources → Ajouter** → `/local/light-mixer-card.js` (type : module JavaScript)
+Si vos ressources Lovelace sont gérées en mode YAML, ajoutez vous-même `/local/light-mixer-card.js` (type : module JavaScript).
 
 Puis ajouter une carte de type `custom:light-mixer-card` avec le `device_id` de votre instance Light Mixer (visible dans l'URL de l'appareil).
 

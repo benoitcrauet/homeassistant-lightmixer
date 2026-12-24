@@ -5,6 +5,7 @@ CONF_DESTINATION = "destination"
 MODE_MIX           = "mix"
 MODE_LAST_SET      = "last_set"
 MODE_PRIORITY      = "priority"
+MODE_PRIORITY_HTP  = "priority_htp"
 MODE_LAYER1        = "layer1"
 MODE_LAYER2        = "layer2"
 MODE_LAYER3        = "layer3"
@@ -14,6 +15,7 @@ MODES = [
     MODE_MIX,
     MODE_LAST_SET,
     MODE_PRIORITY,
+    MODE_PRIORITY_HTP,
     MODE_LAYER1,
     MODE_LAYER2,
     MODE_LAYER3,

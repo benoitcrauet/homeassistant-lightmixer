@@ -55,6 +55,7 @@ const MODE_LABELS = {
   mix:      'Mix',
   last_set: 'Last set',
   priority: 'Priority',
+  priority_htp: 'Priority HTP',
   layer1:   'Layer 1 only',
   layer2:   'Layer 2 only',
   layer3:   'Layer 3 only',

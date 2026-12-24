@@ -48,7 +48,7 @@ Le **coordinator** (`coordinator.py`) est le cœur : il centralise l'état de to
 | `light.py` | Output | `LightEntity` (RO) | Miroir lecture seule du résultat calculé |
 | `number.py` | Weight Layer1/2/3 | `NumberEntity` | Poids de mixage 0.0→1.0 (défaut 1.0) |
 | `number.py` | Mix transition | `NumberEntity` | Durée de transition (défaut 1s) |
-| `select.py` | Mode | `SelectEntity` | Algorithme de mix (9 modes) |
+| `select.py` | Mode | `SelectEntity` | Algorithme de mix (8 modes) |
 | `select.py` | Priority order | `SelectEntity` | Ordre de priorité entre layers (6 permutations) |
 | `select.py` | Destination | `SelectEntity` | Lumière physique cible (dynamique) |
 | `binary_sensor.py` | Layer1/2/3 Tally | `BinarySensorEntity` | ON si le layer est routé vers la sortie |
@@ -71,6 +71,11 @@ Le **coordinator** (`coordinator.py`) est le cœur : il centralise l'état de to
 **Mode `priority` :**
 - Selon l'ordre défini dans `priority_order` ; le premier layer ON prend le contrôle
 
+**Mode `priority_htp` :**
+- Couleur (RGB ou color_temp) : celle du gagnant de la priorité (comme `priority`)
+- Brightness : `max(brightness_i)` sur tous les layers ON — HTP, faders ignorés (comme `priority`)
+- Exemple L1>L2>L3 : L2=50% bleu + L1=10% rouge → rouge 50%
+
 **Modes `layer1` / `layer2` / `layer3` :**
 - Force la sortie sur ce seul layer, quel que soit son poids
 
@@ -83,6 +88,7 @@ Un layer est considéré actif (tally ON) si sa contribution est non nulle dans 
 - Mode `mix` : tally ON si `fader > 0` ET layer ON
 - Mode `last_set` : seul le dernier layer modifié a tally ON
 - Mode `priority` : seul le layer prioritaire actif a tally ON
+- Mode `priority_htp` : tally ON pour le gagnant de la priorité (couleur) ET pour le layer qui fournit la luminosité max (à égalité, le plus prioritaire) — donc 1 ou 2 tallys
 - Mode `layerX` : seul ce layer a tally ON
 - Mode `off` : tous les tallys OFF
 
@@ -113,7 +119,7 @@ La lumière de destination est sélectionnable via une `SelectEntity` dont les o
 ## Constantes importantes (`const.py`)
 
 ```python
-MODES = ["mix", "last_set", "priority", "layer1", "layer2", "layer3", "off"]
+MODES = ["mix", "last_set", "priority", "priority_htp", "layer1", "layer2", "layer3", "off"]
 
 PRIORITY_ORDERS = ["L1>L2>L3", "L1>L3>L2", "L2>L1>L3",
                    "L2>L3>L1", "L3>L1>L2", "L3>L2>L1"]
@@ -128,8 +134,13 @@ Fichiers dans `translations/en.json` et `translations/fr.json`. La structure `en
 
 ## Card Lovelace custom (`www/light-mixer-card.js`)
 
-Fichier à copier vers `/config/www/light-mixer-card.js` sur le HA, puis enregistrer comme ressource Lovelace :
-**Paramètres → Tableaux de bord → ⋮ → Ressources → Ajouter** → `/local/light-mixer-card.js` (type : module JavaScript).
+Installation automatique (`__init__.py`, `_async_copy_card`, appelé dans `async_setup` et `async_setup_entry`) :
+- Copie vers `/config/www/light-mixer-card.js` si le contenu a changé (dans un executor, pas d'I/O dans la boucle)
+- Crée ou met à jour la ressource Lovelace `/local/light-mixer-card.js?v=<hash>` : le hash (sha1, 8 car.) du contenu de la carte casse le cache navigateur à chaque modification. **Ne jamais demander à l'utilisateur de bumper une version à la main.**
+- Les ressources existantes sont reconnues par leur URL sans query string (une ressource ajoutée à la main est reprise, pas dupliquée)
+- Mode YAML des ressources : non modifiable via l'API, on ne fait rien (l'utilisateur la déclare lui-même)
+- `async_remove_entry` du dernier entry : supprime le fichier et la ressource
+- `manifest.json` : `after_dependencies: ["lovelace"]` pour que la collection de ressources existe au setup
 
 ### Configuration de la carte
 

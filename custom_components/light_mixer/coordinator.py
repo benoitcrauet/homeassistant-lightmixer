@@ -16,6 +16,7 @@ from .const import (
     MODE_MIX,
     MODE_OFF,
     MODE_PRIORITY,
+    MODE_PRIORITY_HTP,
 )
 
 # Template for a freshly initialised layer — always copy with dict(), never mutate directly
@@ -182,6 +183,14 @@ class LightMixerCoordinator:
                 return layer
         return None
 
+    def _htp_brightness_source(self) -> str | None:
+        """Layer supplying the brightness in priority_htp: highest brightness, ties go to priority."""
+        states = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3}
+        on_layers = [l for l in self._get_priority_layers() if states[l]["is_on"]]
+        if not on_layers:
+            return None
+        return max(on_layers, key=lambda l: states[l]["brightness"])  # max() keeps the first on ties
+
     def _tally(self, layer: str) -> bool:
         if self._mode == MODE_OFF:
             return False
@@ -193,6 +202,8 @@ class LightMixerCoordinator:
             return self._last_set == layer
         if self._mode == MODE_PRIORITY:
             return self._priority_winner() == layer
+        if self._mode == MODE_PRIORITY_HTP:
+            return layer in (self._priority_winner(), self._htp_brightness_source())
         return self._mode == layer  # layer1 / layer2 / layer3 solo modes
 
     @property
@@ -298,6 +309,16 @@ class LightMixerCoordinator:
                 if result is not None:
                     return result
             return None
+
+        if self._mode == MODE_PRIORITY_HTP:
+            # Colour from the priority winner, brightness = highest among all ON layers
+            winner = self._priority_winner()
+            if winner is None:
+                return None
+            states = {"layer1": self._layer1, "layer2": self._layer2, "layer3": self._layer3}
+            result = self._source_output(states[winner])
+            result["brightness"] = max(s["brightness"] for s in states.values() if s["is_on"])
+            return result
 
         # ── mix: HTP brightness + weighted colour blend ───────────────────────
         # eff_i          = fader_i × brightness_i
