@@ -28,6 +28,10 @@ Après modification des fichiers : **Paramètres → Intégrations → Light Mix
 - ajout d'un nouveau fichier de plateforme (ex: `sensor.py`), car HA doit découvrir la nouvelle plateforme ;
 - modification de `manifest.json`.
 
+## Revue obligatoire des commits et des notes de version
+
+**Tout message de commit et toute note de version doivent être soumis à la revue de l'utilisateur avant d'être utilisés.** Montrer le texte complet, attendre son accord explicite, et seulement ensuite lancer `git commit`, `git push`, `git tag` ou `gh release create`. Une demande « commite et push » ne dispense pas de cette revue : proposer d'abord le message.
+
 ## Releases
 
 Les utilisateurs installent Light Mixer via le **Marketplace** de HA (ex-HACS), comme dépôt custom. Le Marketplace suit les **releases GitHub** : un commit sur `main` n'atteint pas les utilisateurs tant qu'aucune release n'est publiée.
